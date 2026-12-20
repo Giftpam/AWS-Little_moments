@@ -5,6 +5,12 @@ from fastapi.testclient import TestClient
 
 from app.main import app, capsule_repository
 
+class FakeStoryClient:
+    def generate(self, title, captions):
+        return (
+            f"Our Little Moments: {title}\n\n"
+            + "\n".join(captions)
+        )
 
 client = TestClient(app)
 
@@ -56,21 +62,33 @@ def test_get_missing_capsule():
 
     assert response.status_code == 404
 
-
 def test_generate_wrap():
-    created = create_sample_capsule()
-    capsule_id = created.json()["capsule_id"]
+    from app.main import story_service
 
-    response = client.post(
-        f"/capsules/{capsule_id}/wrap",
-        json={
-            "memories": [
-                {"caption": "Our first Christmas together"},
-                {"caption": "Opening presents"},
-                {"caption": "Dinner with friends"}
-            ]
-        }
-    )
+    original_client = story_service.ai_client
+    story_service.ai_client = FakeStoryClient()
+
+    try:
+        created = create_sample_capsule()
+        capsule_id = created.json()["capsule_id"]
+
+        response = client.post(
+            f"/capsules/{capsule_id}/wrap",
+            json={
+                "memories": [
+                    {"caption": "Our first Christmas together"},
+                    {"caption": "Opening presents"},
+                    {"caption": "Dinner with friends"}
+                ]
+            }
+        )
+
+        assert response.status_code == 200
+        assert "Christmas Memories" in response.json()["story"]
+        assert "Opening presents" in response.json()["story"]
+
+    finally:
+        story_service.ai_client = original_client
 
     assert response.status_code == 200
     assert "Christmas Memories" in response.json()["story"]
