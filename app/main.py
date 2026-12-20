@@ -8,11 +8,14 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
+
 from app.repositories.capsule_repository import CapsuleRepository
 from app.services.capsule_service import CapsuleService
 from app.services.story_service import StoryService
 from app.exceptions import CapsuleNotFoundError
 from app.routers.memory import router as memory_router
+
+
 
 
 app = FastAPI(title="Little Moments API")
