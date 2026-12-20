@@ -1,4 +1,3 @@
-
 const API_URL = "http://127.0.0.1:8000";
 
 // Temporary ID for our MVP demo.
@@ -41,8 +40,10 @@ export function createCapsule(form) {
   });
 }
 
-export function generateWrap(capsuleId) {
+// The backend expects {"memories": [{"caption": "..."}, ...]}.
+export function generateWrap(capsuleId, memories) {
   return request(`/capsules/${capsuleId}/wrap`, {
     method: "POST",
+    body: JSON.stringify({ memories }),
   });
 }
