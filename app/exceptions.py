@@ -1,0 +1,2 @@
+class CapsuleNotFoundError(Exception):
+    pass
