@@ -1,21 +1,31 @@
-
 import logging
 from datetime import datetime
-from fastapi.middleware.cors import CORSMiddleware
+
+from dotenv import load_dotenv
+
+load_dotenv()
+
 from fastapi import FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+
 
 from app.repositories.capsule_repository import CapsuleRepository
 from app.services.bedrock_client import create_story_client_from_env
 from app.services.capsule_service import CapsuleService
 from app.services.story_service import StoryService
 from app.exceptions import CapsuleNotFoundError
+from app.routers.memory import router as memory_router
+
+
 
 
 logger = logging.getLogger(__name__)
 
 
 app = FastAPI(title="Little Moments API")
+
+# Allow the frontend to communicate with the backend
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -26,6 +36,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# Include Memory routes
+app.include_router(memory_router)
+
 # Initialize repositories and services
 capsule_repository = CapsuleRepository()
 capsule_service = CapsuleService(capsule_repository)
@@ -133,4 +147,3 @@ def generate_wrap(capsule_id: str, request: MemoryRequest):
             status_code=500,
             detail="Story generation failed. Please try again.",
         )
-

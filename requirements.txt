@@ -1,6 +1,11 @@
 fastapi
 uvicorn
+boto3
+SQLAlchemy
+psycopg[binary]
 pydantic
+python-multipart
+python-dotenv
+Pillow
 httpx
 pytest
-boto3
