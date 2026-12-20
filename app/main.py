@@ -1,0 +1,113 @@
+
+from datetime import datetime
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+
+from app.repositories.capsule_repository import CapsuleRepository
+from app.services.capsule_service import CapsuleService
+from app.services.story_service import StoryService
+from app.exceptions import CapsuleNotFoundError
+
+
+app = FastAPI(title="Little Moments API")
+
+# Initialize repositories and services
+capsule_repository = CapsuleRepository()
+capsule_service = CapsuleService(capsule_repository)
+story_service = StoryService()
+
+
+# Request models
+class CapsuleCreateRequest(BaseModel):
+    creator_id: str
+    name: str
+    description: str = ""
+    start_date: datetime
+    end_date: datetime
+    cover_image: str | None = None
+
+
+class MemoryRequest(BaseModel):
+    memories: list[dict]
+
+
+# Home endpoint
+@app.get("/")
+def home():
+    return {"message": "Welcome to Little Moments API"}
+
+
+# Create capsule
+@app.post("/capsules")
+def create_capsule(request: CapsuleCreateRequest):
+    try:
+        capsule = capsule_service.create_capsule(
+            creator_id=request.creator_id,
+            name=request.name,
+            description=request.description,
+            start_date=request.start_date,
+            end_date=request.end_date,
+            cover_image=request.cover_image
+        )
+
+        return {
+            "capsule_id": capsule.capsule_id,
+            "creator_id": capsule.creator_id,
+            "name": capsule.name,
+            "description": capsule.description,
+            "start_date": capsule.start_date,
+            "end_date": capsule.end_date,
+            "status": capsule.status,
+            "created_at": capsule.created_at,
+            "cover_image": capsule.cover_image
+        }
+
+    except (ValueError, TypeError) as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+# Retrieve capsule
+@app.get("/capsules/{capsule_id}")
+def get_capsule(capsule_id: str):
+    try:
+        capsule = capsule_service.get_capsule(capsule_id)
+
+        return {
+            "capsule_id": capsule.capsule_id,
+            "creator_id": capsule.creator_id,
+            "name": capsule.name,
+            "description": capsule.description,
+            "start_date": capsule.start_date,
+            "end_date": capsule.end_date,
+            "status": capsule.status,
+            "created_at": capsule.created_at,
+            "cover_image": capsule.cover_image
+        }
+
+    except CapsuleNotFoundError:
+        raise HTTPException(status_code=404, detail="Capsule not found")
+
+
+# Generate story
+@app.post("/capsules/{capsule_id}/wrap")
+def generate_wrap(capsule_id: str, request: MemoryRequest):
+    try:
+        capsule = capsule_service.get_capsule(capsule_id)
+        story = story_service.generate_story(
+            capsule,
+            request.memories
+        )
+
+        return {
+            "capsule_id": capsule.capsule_id,
+            "capsule_name": capsule.name,
+            "story": story
+        }
+
+    except CapsuleNotFoundError:
+        raise HTTPException(status_code=404, detail="Capsule not found")
+
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
