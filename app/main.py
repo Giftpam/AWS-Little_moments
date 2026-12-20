@@ -1,3 +1,4 @@
+import logging
 from datetime import datetime
 
 from dotenv import load_dotenv
@@ -10,12 +11,16 @@ from pydantic import BaseModel
 
 
 from app.repositories.capsule_repository import CapsuleRepository
+from app.services.bedrock_client import create_story_client_from_env
 from app.services.capsule_service import CapsuleService
 from app.services.story_service import StoryService
 from app.exceptions import CapsuleNotFoundError
 from app.routers.memory import router as memory_router
 
 
+
+
+logger = logging.getLogger(__name__)
 
 
 app = FastAPI(title="Little Moments API")
@@ -38,7 +43,7 @@ app.include_router(memory_router)
 # Initialize repositories and services
 capsule_repository = CapsuleRepository()
 capsule_service = CapsuleService(capsule_repository)
-story_service = StoryService()
+story_service = StoryService(create_story_client_from_env())
 
 
 # Request models
@@ -133,3 +138,12 @@ def generate_wrap(capsule_id: str, request: MemoryRequest):
 
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
+
+    except Exception:
+        # Unexpected failure: log the details, return a friendly message.
+        # Nothing was saved, so the user can simply try again.
+        logger.exception("Story generation failed for capsule %s", capsule_id)
+        raise HTTPException(
+            status_code=500,
+            detail="Story generation failed. Please try again.",
+        )
