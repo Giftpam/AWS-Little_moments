@@ -1,4 +1,3 @@
-
 import { useState, useEffect } from "react";
 import "./index.css";
 import { createCapsule, generateWrap } from "./api";
@@ -59,10 +58,19 @@ function App() {
       file,
       url: URL.createObjectURL(file),
       name: file.name,
+      caption: "",
     }));
 
     setMemories((previous) => [...previous, ...newMemories]);
     e.target.value = "";
+  }
+
+  function updateCaption(id, value) {
+    setMemories((previous) =>
+      previous.map((memory) =>
+        memory.id === id ? { ...memory, caption: value } : memory
+      )
+    );
   }
 
   async function handleWrap() {
@@ -71,11 +79,21 @@ function App() {
       return;
     }
 
+    // Only captions are sent; the backend builds the story from them.
+    const payload = memories
+      .map((memory) => ({ caption: memory.caption.trim() }))
+      .filter((memory) => memory.caption);
+
+    if (payload.length === 0) {
+      setMessage("Add at least one caption to your photos first!");
+      return;
+    }
+
     setLoading(true);
     setMessage("");
 
     try {
-      const result = await generateWrap(capsule.capsule_id);
+      const result = await generateWrap(capsule.capsule_id, payload);
 
       setStory(
         typeof result === "string"
@@ -300,6 +318,12 @@ function App() {
               <div className="memory-card" key={memory.id}>
                 <img src={memory.url} alt={memory.name} />
                 <p>{memory.name}</p>
+                <input
+                  type="text"
+                  placeholder="Write a caption..."
+                  value={memory.caption}
+                  onChange={(e) => updateCaption(memory.id, e.target.value)}
+                />
               </div>
             ))}
           </div>
