@@ -1,4 +1,5 @@
-import { useState, useEffect } from "react";
+
+import { useState, useEffect, useRef } from "react";
 import "./index.css";
 import { createCapsule, generateWrap } from "./api";
 
@@ -18,6 +19,12 @@ function App() {
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
 
+  const [currentSlide, setCurrentSlide] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+
+  const audioRef = useRef(null);
+
   const [form, setForm] = useState({
     name: "",
     description: "",
@@ -29,10 +36,27 @@ function App() {
     document.title = "Little Moments | Christmas Memories";
   }, []);
 
+  // Automatic slideshow
+  useEffect(() => {
+    if (!isPlaying || memories.length <= 1) return;
+
+    const timer = setInterval(() => {
+      setCurrentSlide((previous) =>
+        (previous + 1) % memories.length
+      );
+    }, 3000);
+
+    return () => clearInterval(timer);
+  }, [isPlaying, memories.length]);
+
   function updateForm(e) {
-    setForm({ ...form, [e.target.name]: e.target.value });
+    setForm({
+      ...form,
+      [e.target.name]: e.target.value,
+    });
   }
 
+  // Create capsule
   async function handleCreate(e) {
     e.preventDefault();
     setLoading(true);
@@ -50,6 +74,7 @@ function App() {
     }
   }
 
+  // Select photos
   function handlePhotos(e) {
     const files = Array.from(e.target.files || []);
 
@@ -65,23 +90,67 @@ function App() {
     e.target.value = "";
   }
 
+  // Update photo captions
   function updateCaption(id, value) {
     setMemories((previous) =>
       previous.map((memory) =>
-        memory.id === id ? { ...memory, caption: value } : memory
+        memory.id === id
+          ? { ...memory, caption: value }
+          : memory
       )
     );
   }
 
+  // Slideshow navigation
+  function nextSlide() {
+    if (memories.length <= 1) return;
+
+    setCurrentSlide((previous) =>
+      (previous + 1) % memories.length
+    );
+  }
+
+  function previousSlide() {
+    if (memories.length <= 1) return;
+
+    setCurrentSlide((previous) =>
+      (previous - 1 + memories.length) % memories.length
+    );
+  }
+
+  // Background music
+  async function toggleMusic() {
+    const audio = audioRef.current;
+
+    if (!audio) return;
+
+    if (audio.paused) {
+      try {
+        await audio.play();
+        setIsMusicPlaying(true);
+      } catch (error) {
+        console.error("Music could not play:", error);
+        setMessage(
+          "Could not play the music. Please check your audio file."
+        );
+      }
+    } else {
+      audio.pause();
+      setIsMusicPlaying(false);
+    }
+  }
+
+  // Generate AI story
   async function handleWrap() {
     if (!capsule?.capsule_id) {
       setMessage("Create a capsule first!");
       return;
     }
 
-    // Only captions are sent; the backend builds the story from them.
     const payload = memories
-      .map((memory) => ({ caption: memory.caption.trim() }))
+      .map((memory) => ({
+        caption: memory.caption.trim(),
+      }))
       .filter((memory) => memory.caption);
 
     if (payload.length === 0) {
@@ -93,7 +162,10 @@ function App() {
     setMessage("");
 
     try {
-      const result = await generateWrap(capsule.capsule_id, payload);
+      const result = await generateWrap(
+        capsule.capsule_id,
+        payload
+      );
 
       setStory(
         typeof result === "string"
@@ -109,6 +181,16 @@ function App() {
 
   return (
     <div className="app">
+
+      {/* Background music */}
+      <audio
+        ref={audioRef}
+        src="/audio/christmas.mp3"
+        loop
+        preload="auto"
+        onPause={() => setIsMusicPlaying(false)}
+        onPlay={() => setIsMusicPlaying(true)}
+      />
 
       {/* Falling snow */}
       <div className="snow-container" aria-hidden="true">
@@ -137,7 +219,7 @@ function App() {
         <div className="nav-links">
           <a href="#home">Home</a>
           <a href="#memories">Memories</a>
-          <a href="#wrap">Our Story</a>
+          <a href="#reveal">Our Story</a>
         </div>
 
         <button
@@ -318,48 +400,147 @@ function App() {
               <div className="memory-card" key={memory.id}>
                 <img src={memory.url} alt={memory.name} />
                 <p>{memory.name}</p>
+
                 <input
                   type="text"
                   placeholder="Write a caption..."
                   value={memory.caption}
-                  onChange={(e) => updateCaption(memory.id, e.target.value)}
+                  onChange={(e) =>
+                    updateCaption(memory.id, e.target.value)
+                  }
                 />
               </div>
             ))}
           </div>
         </section>
 
-        {/* Story wrap */}
-        <section className="wrap-section" id="wrap">
-          <div className="wrap-content">
-            <span>✨ THE GRAND FINALE ✨</span>
+        {/* Final reveal: slideshow LEFT, story RIGHT */}
+        <div className="reveal-workspace" id="reveal">
 
-            <h2>Your memories, one beautiful story.</h2>
+          {/* Slideshow */}
+          <section className="slideshow-section" id="slideshow">
+            <div className="section-heading">
+              <span>🎞️</span>
+              <h2>Relive our little moments</h2>
+              <p>Every picture holds a beautiful memory.</p>
+            </div>
 
-            <p>
-              When the celebrations are over,
-              turn all those little moments into
-              one unforgettable Christmas story.
-            </p>
+            {memories.length > 0 ? (
+              <div className="slideshow-container">
 
-            <button
-              className="wrap-button"
-              onClick={handleWrap}
-              disabled={loading || !capsule}
-            >
-              {loading ? "Creating your story..." : "Create our story 🎀"}
-            </button>
+                <div className="slideshow-image-container">
+                  <img
+                    src={memories[currentSlide].url}
+                    alt={
+                      memories[currentSlide].caption ||
+                      memories[currentSlide].name
+                    }
+                    className="slideshow-image"
+                  />
 
-            {story && (
-              <div className="story-card">
-                <h3>❤️ Our Christmas Story ❤️</h3>
-                <p>{story}</p>
+                  <button
+                    className="slide-arrow previous"
+                    onClick={previousSlide}
+                    aria-label="Previous picture"
+                  >
+                    ❮
+                  </button>
+
+                  <button
+                    className="slide-arrow next"
+                    onClick={nextSlide}
+                    aria-label="Next picture"
+                  >
+                    ❯
+                  </button>
+                </div>
+
+                <div className="slideshow-details">
+                  <p>
+                    {memories[currentSlide].caption ||
+                      memories[currentSlide].name}
+                  </p>
+
+                  <span>
+                    {currentSlide + 1} / {memories.length}
+                  </span>
+                </div>
+
+                <button
+                  className="music-button"
+                  onClick={toggleMusic}
+                >
+                  {isMusicPlaying
+                    ? "⏸ Pause Music"
+                    : "🎵 Play Music"}
+                </button>
+
+                <div className="slideshow-controls">
+                  <button
+                    onClick={previousSlide}
+                    disabled={memories.length <= 1}
+                  >
+                    Previous
+                  </button>
+
+                  <button
+                    onClick={() => setIsPlaying(!isPlaying)}
+                    disabled={memories.length <= 1}
+                  >
+                    {isPlaying ? "Pause ⏸" : "Play ▶"}
+                  </button>
+
+                  <button
+                    onClick={nextSlide}
+                    disabled={memories.length <= 1}
+                  >
+                    Next
+                  </button>
+                </div>
+
               </div>
+            ) : (
+              <p className="empty-slideshow">
+                Upload some pictures to start your slideshow. 📸
+              </p>
             )}
-          </div>
+          </section>
 
-          <div className="wrap-decoration">🦌🎄❄️</div>
-        </section>
+          {/* AI story */}
+          <section className="wrap-section" id="wrap">
+            <div className="wrap-content">
+              <span>✨ THE GRAND FINALE ✨</span>
+
+              <h2>Your memories, one beautiful story.</h2>
+
+              <p>
+                When the celebrations are over,
+                turn all those little moments into
+                one unforgettable Christmas story.
+              </p>
+
+              <button
+                className="wrap-button"
+                onClick={handleWrap}
+                disabled={loading || !capsule}
+              >
+                {loading
+                  ? "Creating your story..."
+                  : "Create our story 🎀"}
+              </button>
+
+              {story && (
+                <div className="story-card">
+                  <h3>❤️ Our Christmas Story ❤️</h3>
+                  <p>{story}</p>
+                </div>
+              )}
+            </div>
+
+            <div className="wrap-decoration">🦌🎄❄️</div>
+          </section>
+
+        </div>
 
       </main>
 

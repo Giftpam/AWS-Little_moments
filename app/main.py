@@ -4,7 +4,8 @@ from datetime import datetime
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
-
+import os
+from app.services.ollama_client import OllamaStoryClient
 from app.repositories.capsule_repository import CapsuleRepository
 from app.services.bedrock_client import create_story_client_from_env
 from app.services.capsule_service import CapsuleService
@@ -29,7 +30,28 @@ app.add_middleware(
 # Initialize repositories and services
 capsule_repository = CapsuleRepository()
 capsule_service = CapsuleService(capsule_repository)
-story_service = StoryService(create_story_client_from_env())
+def create_story_client():
+    provider = os.getenv("STORY_AI_PROVIDER", "ollama").lower()
+
+    if provider == "ollama":
+        return OllamaStoryClient(
+            model=os.getenv("OLLAMA_MODEL", "qwen2.5:1.5b"),
+            base_url=os.getenv(
+                "OLLAMA_BASE_URL",
+                "http://localhost:11434",
+            ),
+        )
+
+    if provider == "bedrock":
+        return create_story_client_from_env()
+
+    if provider == "template":
+        return None
+
+    raise ValueError(f"Unsupported AI provider: {provider}")
+
+
+story_service = StoryService(create_story_client())
 
 
 # Request models

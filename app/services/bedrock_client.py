@@ -10,8 +10,8 @@ logger = logging.getLogger(__name__)
 MAX_OUTPUT_TOKENS = 600
 
 
+
 def build_prompt(title, captions):
-    """Ask the model to tell the story using only the captions provided."""
     caption_lines = "\n".join(f"- {caption}" for caption in captions)
 
     return (
@@ -20,10 +20,12 @@ def build_prompt(title, captions):
         "Memories contributed by participants (one caption per photo):\n"
         f"{caption_lines}\n\n"
         "Rules:\n"
-        "- Use only the events and details in the captions.\n"
-        "- Do not invent people, places, or events that are not mentioned.\n"
-        "- Keep it to about 150 to 250 words, in a warm, festive tone.\n"
-        "- Start with a title on the first line, then the story.\n"
+        "- Include every memory caption in the story, preserving its key details.\n"
+        "- Do not invent people, places, activities, or events.\n"
+        "- Do not replace specific memories with unrelated details.\n"
+        "- Keep the story between 150 and 250 words when possible.\n"
+        "- Use a warm, festive tone.\n"
+        "- Start with a suitable title, followed by the story.\n"
     )
 
 
